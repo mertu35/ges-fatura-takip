@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Kullanıcı koleksiyonu ──────────────────────────────────
+    // Her kullanıcı sadece kendi profilini okuyabilir.
+    // Sadece mühendisler başka kullanıcı profillerini okuyup yazabilir.
+    match /users/{userId} {
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        isMuhendis()
+      );
+      allow write: if request.auth != null && isMuhendis();
+    }
+
+    // ── Santraller koleksiyonu ────────────────────────────────
+    // Okuma: tüm giriş yapmış kullanıcılar
+    // Yazma: sadece mühendisler
+    match /santraller/{santralId} {
+      allow read:  if request.auth != null;
+      allow write: if request.auth != null && isMuhendis();
+    }
+
+    // ── Aylık veriler koleksiyonu ─────────────────────────────
+    match /aylikVeriler/{veriId} {
+      // Mühendis: her şeyi okuyup yazabilir
+      allow read, write: if request.auth != null && isMuhendis();
+
+      // Müdür: tüm verileri okuyabilir
+      allow read: if request.auth != null && isMudur();
+
+      // Muhasebeci: sadece kendi santralına ait verileri okuyabilir
+      allow read: if request.auth != null && isMuhasebeci() &&
+        resource.data.santralId == getMySantralId();
+    }
+
+    // ── Yardımcı fonksiyonlar ─────────────────────────────────
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isMuhendis() {
+      return getUserData().rol == 'muhendis';
+    }
+    function isMudur() {
+      return getUserData().rol == 'mudur';
+    }
+    function isMuhasebeci() {
+      return getUserData().rol == 'muhasebeci';
+    }
+    function getMySantralId() {
+      return getUserData().santralId;
+    }
+  }
+}

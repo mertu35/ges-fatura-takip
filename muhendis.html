@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#f59e0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GES Takip">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>GES Fatura Takip – Mühendis Paneli</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">☀️</div>
+    <div class="brand-text">GES Fatura Takip<br><small>Mühendis Paneli</small></div>
+  </div>
+  <div class="sidebar-user">
+    <div class="user-avatar" id="userAvatar">M</div>
+    <div class="user-info">
+      <div class="user-name" id="userName">Yükleniyor...</div>
+      <div class="user-role"><i class="fa fa-hard-hat fa-xs"></i> Mühendis</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-title">ANA MENÜ</div>
+    <a class="nav-link-item active" onclick="showPage('anasayfa')"><span class="nav-icon"><i class="fa fa-home"></i></span>Ana Sayfa</a>
+    <a class="nav-link-item" onclick="showPage('veriGirisi')"><span class="nav-icon"><i class="fa fa-edit"></i></span>Veri Girişi</a>
+    <a class="nav-link-item" onclick="showPage('veriler')"><span class="nav-icon"><i class="fa fa-table"></i></span>Tüm Veriler</a>
+    <div class="nav-section-title">YÖNETİM</div>
+    <a class="nav-link-item" onclick="showPage('santraller')"><span class="nav-icon"><i class="fa fa-solar-panel"></i></span>Santraller</a>
+    <a class="nav-link-item" onclick="showPage('kullanicilar')"><span class="nav-icon"><i class="fa fa-users"></i></span>Kullanıcılar</a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="btn-logout" onclick="logout()"><i class="fa fa-sign-out-alt"></i> Çıkış Yap</button>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main-content">
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ── ANA SAYFA ── -->
+  <div id="page-anasayfa">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Ana Sayfa</div>
+        <div class="topbar-subtitle" id="currentDonemLabel">Yükleniyor...</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="showPage('veriGirisi')"><i class="fa fa-plus"></i> Yeni Veri Gir</button>
+    </div>
+    <div class="stat-cards" id="statCards">
+      <div class="stat-card"><div class="stat-icon amber"><i class="fa fa-solar-panel"></i></div><div><div class="stat-value" id="statSantralSayisi">0</div><div class="stat-label">Aktif Santral</div></div></div>
+      <div class="stat-card"><div class="stat-icon green"><i class="fa fa-bolt"></i></div><div><div class="stat-value" id="statUretim">0</div><div class="stat-label">Bu Ay Üretim (kWh)</div></div></div>
+      <div class="stat-card"><div class="stat-icon blue"><i class="fa fa-plug"></i></div><div><div class="stat-value" id="statTuketim">0</div><div class="stat-label">Bu Ay Tüketim (kWh)</div></div></div>
+      <div class="stat-card"><div class="stat-icon purple"><i class="fa fa-arrow-up"></i></div><div><div class="stat-value" id="statFazla">0</div><div class="stat-label">İhtiyaç Fazlası (kWh)</div></div></div>
+      <div class="stat-card"><div class="stat-icon green"><i class="fa fa-lira-sign"></i></div><div><div class="stat-value" id="statUcret">0,00</div><div class="stat-label">Bu Ay Toplam Ücret (₺)</div></div></div>
+    </div>
+
+    <!-- Son girilen veriler -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i class="fa fa-clock"></i> Son Girilen Veriler</span>
+        <button class="btn btn-outline btn-sm" onclick="showPage('veriler')">Tümünü Gör</button>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table">
+            <thead><tr><th>Santral</th><th>Dönem</th><th class="text-right">Üretim (kWh)</th><th class="text-right">Tüketim (kWh)</th><th class="text-right">Fazla Üretim (kWh)</th><th class="text-right">Ücret (₺)</th><th></th></tr></thead>
+            <tbody id="sonVerilerTbody"><tr><td colspan="7" class="empty-state"><i class="fa fa-database"></i><p>Henüz veri girilmemiş.</p></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── VERİ GİRİŞİ ── -->
+  <div id="page-veriGirisi" style="display:none">
+    <div class="topbar">
+      <div><div class="topbar-title">Veri Girişi</div><div class="topbar-subtitle">Santral üretim ve tüketim verisi girin</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i class="fa fa-edit"></i> Aylık Veri Formu</span></div>
+      <div class="panel-body">
+        <div class="alert alert-danger" id="veriAlert"></div>
+        <div class="alert alert-success" id="veriSuccess"></div>
+        <form id="veriForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Santral <span style="color:red">*</span></label>
+              <select class="form-control" id="veriSantral" required>
+                <option value="">Santral seçin...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Dönem <span style="color:red">*</span></label>
+              <input type="month" class="form-control" id="veriDonem" required>
+            </div>
+          </div>
+          <hr class="divider">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="form-label">Üretim <span class="unit">(kWh)</span> <span style="color:red">*</span></label>
+              <input type="number" class="form-control" id="veriUretim" step="0.01" min="0" placeholder="0.00" required oninput="autoCalc()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Toplam Tüketim <span class="unit">(kWh)</span> <span style="color:red">*</span></label>
+              <input type="number" class="form-control" id="veriTuketim" step="0.01" min="0" placeholder="0.00" required oninput="autoCalc()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Mahsup Edilen Tüketim <span class="unit">(kWh)</span></label>
+              <input type="number" class="form-control auto-calc" id="veriMahsup" step="0.01" min="0" placeholder="Otomatik hesaplanır" oninput="manualOverride('mahsup')">
+              <small style="color:#94a3b8;font-size:.72rem">Üretim ile tüketimin küçüğü. Manuel girilebilir.</small>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">İhtiyaç Fazlası Üretim <span class="unit">(kWh)</span></label>
+              <input type="number" class="form-control auto-calc" id="veriFazla" step="0.01" min="0" placeholder="Otomatik hesaplanır" oninput="manualOverride('fazla')">
+              <small style="color:#94a3b8;font-size:.72rem">Üretim − Mahsup. Manuel girilebilir.</small>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Alınacak Ücret <span class="unit">(₺)</span> <span style="color:red">*</span></label>
+              <input type="number" class="form-control" id="veriUcret" step="0.01" min="0" placeholder="0.00" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notlar <span class="unit">(isteğe bağlı)</span></label>
+            <textarea class="form-control" id="veriNotlar" placeholder="Varsa notlarınızı buraya yazın..."></textarea>
+          </div>
+          <div style="display:flex;gap:.75rem;justify-content:flex-end">
+            <button type="button" class="btn btn-secondary" onclick="resetVeriForm()"><i class="fa fa-times"></i> Temizle</button>
+            <button type="submit" class="btn btn-primary" id="veriSubmitBtn"><i class="fa fa-save"></i> Kaydet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TÜM VERİLER ── -->
+  <div id="page-veriler" style="display:none">
+    <div class="topbar">
+      <div><div class="topbar-title">Tüm Veriler</div><div class="topbar-subtitle">Girilen tüm aylık verileri görüntüleyin ve düzenleyin</div></div>
+      <button class="btn btn-primary btn-sm" onclick="showPage('veriGirisi')"><i class="fa fa-plus"></i> Yeni Veri Gir</button>
+    </div>
+    <!-- Filtreler -->
+    <div class="panel" style="margin-bottom:1rem">
+      <div class="panel-body" style="padding:.85rem 1.25rem">
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin:0;min-width:160px">
+            <label class="form-label" style="font-size:.75rem">Santral</label>
+            <select class="form-control form-control-sm" id="filterSantral" onchange="loadVeriler()">
+              <option value="">Tümü</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="font-size:.75rem">Yıl</label>
+            <select class="form-control form-control-sm" id="filterYil" onchange="loadVeriler()">
+              <option value="">Tümü</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="font-size:.75rem">Ay</label>
+            <select class="form-control form-control-sm" id="filterAy" onchange="loadVeriler()">
+              <option value="">Tümü</option>
+              <option value="01">Ocak</option><option value="02">Şubat</option><option value="03">Mart</option>
+              <option value="04">Nisan</option><option value="05">Mayıs</option><option value="06">Haziran</option>
+              <option value="07">Temmuz</option><option value="08">Ağustos</option><option value="09">Eylül</option>
+              <option value="10">Ekim</option><option value="11">Kasım</option><option value="12">Aralık</option>
+            </select>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="clearFilters()"><i class="fa fa-times"></i> Temizle</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table">
+            <thead><tr>
+              <th>Santral</th><th>Dönem</th>
+              <th class="text-right">Üretim (kWh)</th>
+              <th class="text-right">Tüketim (kWh)</th>
+              <th class="text-right">Mahsup (kWh)</th>
+              <th class="text-right">Fazla Üretim (kWh)</th>
+              <th class="text-right">Ücret (₺)</th>
+              <th class="text-center">İşlem</th>
+            </tr></thead>
+            <tbody id="verilerTbody"><tr><td colspan="8"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SANTRALLER ── -->
+  <div id="page-santraller" style="display:none">
+    <div class="topbar">
+      <div><div class="topbar-title">Santraller</div><div class="topbar-subtitle">Santral ve abone bilgilerini yönetin</div></div>
+      <button class="btn btn-primary btn-sm" onclick="openSantralModal()"><i class="fa fa-plus"></i> Yeni Santral</button>
+    </div>
+    <div class="panel">
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table">
+            <thead><tr><th>#</th><th>Santral Adı</th><th>Abone Numaraları</th><th>Durum</th><th class="text-center">İşlemler</th></tr></thead>
+            <tbody id="santralTbody"><tr><td colspan="5"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── KULLANICILAR ── -->
+  <div id="page-kullanicilar" style="display:none">
+    <div class="topbar">
+      <div><div class="topbar-title">Kullanıcılar</div><div class="topbar-subtitle">Sistem kullanıcılarını ve rollerini yönetin</div></div>
+      <button class="btn btn-primary btn-sm" onclick="openKullaniciModal()"><i class="fa fa-user-plus"></i> Yeni Kullanıcı</button>
+    </div>
+    <div class="alert alert-info show" style="margin-bottom:1rem">
+      <i class="fa fa-info-circle"></i> Yeni kullanıcı oluşturmak için önce Firebase Console'dan kullanıcıyı Authentication bölümünde oluşturun, ardından burada profil ve rol atayın.
+    </div>
+    <div class="panel">
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table">
+            <thead><tr><th>Ad Soyad</th><th>E-posta</th><th>Rol</th><th>Atanan Santral</th><th class="text-center">İşlemler</th></tr></thead>
+            <tbody id="kullaniciTbody"><tr><td colspan="5"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ═══════════════ MODAL: SANTRAL ═══════════════ -->
+<div class="modal-overlay" id="santralModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h5 id="santralModalTitle">Yeni Santral</h5>
+      <button class="modal-close" onclick="closeModal('santralModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="santralForm">
+        <input type="hidden" id="santralId">
+        <div class="form-group">
+          <label class="form-label">Santral Adı <span style="color:red">*</span></label>
+          <input type="text" class="form-control" id="santralAd" placeholder="ör. GES-1 Merkez" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Abone Numaraları</label>
+          <div style="display:flex;gap:.5rem">
+            <input type="text" class="form-control" id="aboneInput" placeholder="Abone no girin ve ekle'ye basın">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="addAbone()"><i class="fa fa-plus"></i></button>
+          </div>
+          <div class="abone-list" id="aboneList"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Durum</label>
+          <select class="form-control" id="santralAktif">
+            <option value="true">Aktif</option>
+            <option value="false">Pasif</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Açıklama <span class="unit">(isteğe bağlı)</span></label>
+          <textarea class="form-control" id="santralAciklama" placeholder="Santral hakkında notlar..."></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('santralModal')">İptal</button>
+      <button class="btn btn-primary" onclick="saveSantral()"><i class="fa fa-save"></i> Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: KULLANICI ═══════════════ -->
+<div class="modal-overlay" id="kullaniciModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h5 id="kullaniciModalTitle">Kullanıcı Profili</h5>
+      <button class="modal-close" onclick="closeModal('kullaniciModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="kullaniciForm">
+        <input type="hidden" id="kullaniciId">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Ad Soyad <span style="color:red">*</span></label>
+            <input type="text" class="form-control" id="kullaniciAd" placeholder="Ad Soyad" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">E-posta <span style="color:red">*</span></label>
+            <input type="email" class="form-control" id="kullaniciEmail" placeholder="ornek@email.com" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Rol <span style="color:red">*</span></label>
+            <select class="form-control" id="kullaniciRol" onchange="toggleSantralSelect()" required>
+              <option value="">Rol seçin...</option>
+              <option value="muhendis">Mühendis</option>
+              <option value="muhasebeci">Muhasebeci</option>
+              <option value="mudur">Müdür</option>
+            </select>
+          </div>
+          <div class="form-group" id="santralSelectGroup" style="display:none">
+            <label class="form-label">Atanan Santral</label>
+            <select class="form-control" id="kullaniciSantral">
+              <option value="">Tüm Santraller</option>
+            </select>
+          </div>
+        </div>
+        <div class="alert alert-info show" style="font-size:.8rem">
+          <i class="fa fa-info-circle"></i> Kullanıcının Firebase Authentication'da mevcut olması gerekmektedir. UID alanına Firebase'den kopyalayın.
+        </div>
+        <div class="form-group">
+          <label class="form-label">Firebase UID <span style="color:red">*</span></label>
+          <input type="text" class="form-control" id="kullaniciUID" placeholder="Firebase Authentication'dan kopyalayın" required>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('kullaniciModal')">İptal</button>
+      <button class="btn btn-primary" onclick="saveKullanici()"><i class="fa fa-save"></i> Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: VERİ DÜZENLE ═══════════════ -->
+<div class="modal-overlay" id="veriDuzenleModal">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h5>Veri Düzenle</h5>
+      <button class="modal-close" onclick="closeModal('veriDuzenleModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="veriDuzenleForm">
+        <input type="hidden" id="duzenleVeriId">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Santral</label>
+            <input type="text" class="form-control" id="duzenleSantralAd" disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Dönem</label>
+            <input type="month" class="form-control" id="duzenleDonem" required>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label">Üretim <span class="unit">(kWh)</span></label>
+            <input type="number" class="form-control" id="duzenleUretim" step="0.01" min="0" oninput="autoCalcDuzenle()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tüketim <span class="unit">(kWh)</span></label>
+            <input type="number" class="form-control" id="duzenleTuketim" step="0.01" min="0" oninput="autoCalcDuzenle()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mahsup <span class="unit">(kWh)</span></label>
+            <input type="number" class="form-control" id="duzenleMahsup" step="0.01" min="0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">İhtiyaç Fazlası <span class="unit">(kWh)</span></label>
+            <input type="number" class="form-control" id="duzenleFazla" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Alınacak Ücret <span class="unit">(₺)</span></label>
+            <input type="number" class="form-control" id="duzenleUcret" step="0.01" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notlar</label>
+          <textarea class="form-control" id="duzenleNotlar"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="deleteVeri()"><i class="fa fa-trash"></i> Sil</button>
+      <button class="btn btn-secondary" onclick="closeModal('veriDuzenleModal')">İptal</button>
+      <button class="btn btn-primary" onclick="saveVeriDuzenle()"><i class="fa fa-save"></i> Güncelle</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+
+// ─── Aylar ───────────────────────────────────────────────────
+const AYLAR = ['','Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+// ─── Auth guard ──────────────────────────────────────────────
+let currentUser = null;
+auth.onAuthStateChanged(async user => {
+  if (!user) { window.location.href = 'index.html'; return; }
+  const doc = await db.collection('users').doc(user.uid).get();
+  if (!doc.exists || doc.data().rol !== 'muhendis') { window.location.href = 'index.html'; return; }
+  currentUser = { uid: user.uid, ...doc.data() };
+  document.getElementById('userName').textContent  = currentUser.ad || user.email;
+  document.getElementById('userAvatar').textContent = (currentUser.ad || user.email)[0].toUpperCase();
+  initApp();
+});
+
+function logout() { auth.signOut().then(() => window.location.href = 'index.html'); }
+
+// ─── Sayfa navigasyon ─────────────────────────────────────────
+function showPage(p) {
+  document.querySelectorAll('[id^="page-"]').forEach(el => el.style.display = 'none');
+  document.getElementById('page-' + p).style.display = 'block';
+  document.querySelectorAll('.nav-link-item').forEach(el => el.classList.remove('active'));
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  if (p === 'veriler')      loadVeriler();
+  if (p === 'santraller')   loadSantraller();
+  if (p === 'kullanicilar') loadKullanicilar();
+  if (p === 'anasayfa')     loadAnasayfa();
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+async function initApp() {
+  // Dönem label
+  const now = new Date();
+  document.getElementById('currentDonemLabel').textContent = AYLAR[now.getMonth()+1] + ' ' + now.getFullYear() + ' dönemi';
+  // Default dönem
+  document.getElementById('veriDonem').value = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  // Yıl filter
+  const yilSelect = document.getElementById('filterYil');
+  for (let y = now.getFullYear(); y >= 2020; y--) {
+    const o = document.createElement('option'); o.value = y; o.textContent = y;
+    yilSelect.appendChild(o);
+  }
+  await loadSantraller(true);
+  loadAnasayfa();
+}
+
+// ─── Santralleri yükle ────────────────────────────────────────
+let santralCache = [];
+async function loadSantraller(cacheOnly = false) {
+  const snap = await db.collection('santraller').orderBy('olusturmaTarihi').get();
+  santralCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  // Dropdown'ları doldur
+  ['veriSantral','filterSantral','kullaniciSantral'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const firstOption = sel.options[0].outerHTML;
+    sel.innerHTML = firstOption;
+    santralCache.forEach(s => {
+      const o = document.createElement('option'); o.value = s.id; o.textContent = s.ad;
+      sel.appendChild(o);
+    });
+  });
+
+  if (cacheOnly) return;
+
+  const tbody = document.getElementById('santralTbody');
+  if (!santralCache.length) {
+    tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fa fa-solar-panel"></i><p>Henüz santral eklenmemiş.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = santralCache.map((s, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><strong>${esc(s.ad)}</strong>${s.aciklama ? '<br><small style="color:#94a3b8">'+esc(s.aciklama)+'</small>' : ''}</td>
+      <td><div class="abone-list">${(s.aboneler||[]).map(a=>`<span class="abone-tag">${esc(a)}</span>`).join('') || '<small style="color:#94a3b8">—</small>'}</div></td>
+      <td><span class="badge-role ${s.aktif!==false?'badge-active':'badge-passive'}">${s.aktif!==false?'Aktif':'Pasif'}</span></td>
+      <td class="text-center">
+        <button class="btn btn-outline btn-sm" onclick='editSantral(${JSON.stringify(s)})'><i class="fa fa-edit"></i></button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSantral('${s.id}')"><i class="fa fa-trash"></i></button>
+      </td>
+    </tr>`).join('');
+}
+
+// ─── Santral CRUD ─────────────────────────────────────────────
+let aboneListTemp = [];
+function openSantralModal(s = null) {
+  document.getElementById('santralId').value    = s ? s.id : '';
+  document.getElementById('santralAd').value    = s ? s.ad : '';
+  document.getElementById('santralAktif').value = s ? String(s.aktif !== false) : 'true';
+  document.getElementById('santralAciklama').value = s ? (s.aciklama||'') : '';
+  aboneListTemp = s ? [...(s.aboneler||[])] : [];
+  document.getElementById('santralModalTitle').textContent = s ? 'Santral Düzenle' : 'Yeni Santral';
+  renderAboneList();
+  openModal('santralModal');
+}
+function editSantral(s) { openSantralModal(s); }
+
+function renderAboneList() {
+  document.getElementById('aboneList').innerHTML = aboneListTemp.map((a,i) => `
+    <span class="abone-tag">${esc(a)} <span class="remove-abone" onclick="removeAbone(${i})">✕</span></span>`).join('');
+}
+function addAbone() {
+  const v = document.getElementById('aboneInput').value.trim();
+  if (v && !aboneListTemp.includes(v)) { aboneListTemp.push(v); renderAboneList(); }
+  document.getElementById('aboneInput').value = '';
+}
+function removeAbone(i) { aboneListTemp.splice(i,1); renderAboneList(); }
+document.getElementById('aboneInput').addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault();addAbone();} });
+
+async function saveSantral() {
+  const id  = document.getElementById('santralId').value;
+  const ad  = document.getElementById('santralAd').value.trim();
+  if (!ad) { toast('Santral adı boş olamaz.','error'); return; }
+  const data = {
+    ad, aboneler: aboneListTemp,
+    aktif: document.getElementById('santralAktif').value === 'true',
+    aciklama: document.getElementById('santralAciklama').value.trim(),
+  };
+  try {
+    if (id) {
+      await db.collection('santraller').doc(id).update(data);
+      toast('Santral güncellendi.','success');
+    } else {
+      data.olusturmaTarihi = firebase.firestore.FieldValue.serverTimestamp();
+      await db.collection('santraller').add(data);
+      toast('Santral eklendi.','success');
+    }
+    closeModal('santralModal');
+    loadSantraller();
+  } catch(e) { toast('Hata: '+e.message,'error'); }
+}
+
+async function deleteSantral(id) {
+  if (!confirm('Bu santralı silmek istediğinizden emin misiniz? Bağlı veriler silinmez.')) return;
+  try { await db.collection('santraller').doc(id).delete(); toast('Santral silindi.'); loadSantraller(); }
+  catch(e) { toast('Hata: '+e.message,'error'); }
+}
+
+// ─── Veri Girişi ──────────────────────────────────────────────
+let mahsupOverride = false, fazlaOverride = false;
+function autoCalc() {
+  const u = parseFloat(document.getElementById('veriUretim').value) || 0;
+  const t = parseFloat(document.getElementById('veriTuketim').value) || 0;
+  if (!mahsupOverride) document.getElementById('veriMahsup').value = Math.min(u,t).toFixed(2);
+  if (!fazlaOverride)  document.getElementById('veriFazla').value  = Math.max(0, u - Math.min(u,t)).toFixed(2);
+}
+function manualOverride(field) {
+  if (field==='mahsup') mahsupOverride = true;
+  if (field==='fazla')  fazlaOverride  = true;
+}
+function resetVeriForm() {
+  document.getElementById('veriForm').reset();
+  mahsupOverride = fazlaOverride = false;
+  document.getElementById('veriAlert').classList.remove('show');
+  document.getElementById('veriSuccess').classList.remove('show');
+  const now = new Date();
+  document.getElementById('veriDonem').value = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+}
+
+document.getElementById('veriForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('veriSubmitBtn');
+  const santralId = document.getElementById('veriSantral').value;
+  const donem     = document.getElementById('veriDonem').value;
+  const uretim    = parseFloat(document.getElementById('veriUretim').value);
+  const tuketim   = parseFloat(document.getElementById('veriTuketim').value);
+  const mahsup    = parseFloat(document.getElementById('veriMahsup').value) || Math.min(uretim,tuketim);
+  const fazla     = parseFloat(document.getElementById('veriFazla').value)  || Math.max(0, uretim-mahsup);
+  const ucret     = parseFloat(document.getElementById('veriUcret').value);
+  const notlar    = document.getElementById('veriNotlar').value.trim();
+
+  const alert1 = document.getElementById('veriAlert');
+  const alert2 = document.getElementById('veriSuccess');
+  alert1.classList.remove('show'); alert2.classList.remove('show');
+
+  btn.innerHTML = '<span class="spinner"></span> Kaydediliyor...'; btn.disabled = true;
+
+  try {
+    // Aynı santral + dönem var mı kontrol et
+    const existing = await db.collection('aylikVeriler')
+      .where('santralId','==',santralId).where('donem','==',donem).get();
+    if (!existing.empty) {
+      alert1.textContent = 'Bu santral için '+donemLabel(donem)+' dönemi zaten girilmiş. Güncellemek için "Tüm Veriler" sayfasını kullanın.';
+      alert1.classList.add('show'); return;
+    }
+    await db.collection('aylikVeriler').add({
+      santralId, donem, uretim, toplamTuketim: tuketim, mahsupEdilenTuketim: mahsup,
+      ihtiyacFazlasiUretim: fazla, alinacakUcret: ucret, notlar,
+      girenKullanici: currentUser.uid,
+      girenAd: currentUser.ad || '',
+      girisTarihi: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    alert2.textContent = donemLabel(donem) + ' dönemi verisi başarıyla kaydedildi!';
+    alert2.classList.add('show');
+    resetVeriForm();
+    toast('Veri kaydedildi!','success');
+  } catch(err) {
+    alert1.textContent = 'Kayıt hatası: ' + err.message;
+    alert1.classList.add('show');
+  } finally {
+    btn.innerHTML = '<i class="fa fa-save"></i> Kaydet'; btn.disabled = false;
+  }
+});
+
+// ─── Tüm Veriler ─────────────────────────────────────────────
+async function loadVeriler() {
+  const tbody = document.getElementById('verilerTbody');
+  tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr>';
+  let query = db.collection('aylikVeriler').orderBy('donem','desc').limit(200);
+  const fSantral = document.getElementById('filterSantral').value;
+  const fYil     = document.getElementById('filterYil').value;
+  const fAy      = document.getElementById('filterAy').value;
+  if (fSantral) query = query.where('santralId','==',fSantral);
+  const snap = await query.get();
+  let rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  if (fYil) rows = rows.filter(r => r.donem && r.donem.startsWith(fYil));
+  if (fAy)  rows = rows.filter(r => r.donem && r.donem.split('-')[1] === fAy);
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><i class="fa fa-table"></i><p>Filtreyle eşleşen veri yok.</p></div></td></tr>';
+    return;
+  }
+  const santralMap = Object.fromEntries(santralCache.map(s => [s.id, s.ad]));
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${esc(santralMap[r.santralId]||r.santralId)}</td>
+      <td>${donemLabel(r.donem)}</td>
+      <td class="text-right">${fmt(r.uretim)}</td>
+      <td class="text-right">${fmt(r.toplamTuketim)}</td>
+      <td class="text-right">${fmt(r.mahsupEdilenTuketim)}</td>
+      <td class="text-right">${fmt(r.ihtiyacFazlasiUretim)}</td>
+      <td class="text-right"><strong>₺${fmtPara(r.alinacakUcret)}</strong></td>
+      <td class="text-center">
+        <button class="btn btn-outline btn-sm" onclick='openVeriDuzenle(${JSON.stringify({ id: r.id, ...r, santralAd: santralMap[r.santralId]||r.santralId })})'>
+          <i class="fa fa-edit"></i>
+        </button>
+      </td>
+    </tr>`).join('');
+}
+
+function clearFilters() {
+  document.getElementById('filterSantral').value = '';
+  document.getElementById('filterYil').value     = '';
+  document.getElementById('filterAy').value      = '';
+  loadVeriler();
+}
+
+// ─── Veri Düzenle ─────────────────────────────────────────────
+function openVeriDuzenle(r) {
+  document.getElementById('duzenleVeriId').value      = r.id;
+  document.getElementById('duzenleSantralAd').value   = r.santralAd;
+  document.getElementById('duzenleDonem').value       = r.donem;
+  document.getElementById('duzenleUretim').value      = r.uretim || '';
+  document.getElementById('duzenleTuketim').value     = r.toplamTuketim || '';
+  document.getElementById('duzenleMahsup').value      = r.mahsupEdilenTuketim || '';
+  document.getElementById('duzenleFazla').value       = r.ihtiyacFazlasiUretim || '';
+  document.getElementById('duzenleUcret').value       = r.alinacakUcret || '';
+  document.getElementById('duzenleNotlar').value      = r.notlar || '';
+  openModal('veriDuzenleModal');
+}
+function autoCalcDuzenle() {
+  const u = parseFloat(document.getElementById('duzenleUretim').value) || 0;
+  const t = parseFloat(document.getElementById('duzenleTuketim').value) || 0;
+  document.getElementById('duzenleMahsup').value = Math.min(u,t).toFixed(2);
+  document.getElementById('duzenleFazla').value  = Math.max(0, u-Math.min(u,t)).toFixed(2);
+}
+async function saveVeriDuzenle() {
+  const id = document.getElementById('duzenleVeriId').value;
+  const data = {
+    donem: document.getElementById('duzenleDonem').value,
+    uretim: parseFloat(document.getElementById('duzenleUretim').value)||0,
+    toplamTuketim: parseFloat(document.getElementById('duzenleTuketim').value)||0,
+    mahsupEdilenTuketim: parseFloat(document.getElementById('duzenleMahsup').value)||0,
+    ihtiyacFazlasiUretim: parseFloat(document.getElementById('duzenleFazla').value)||0,
+    alinacakUcret: parseFloat(document.getElementById('duzenleUcret').value)||0,
+    notlar: document.getElementById('duzenleNotlar').value.trim(),
+    guncellenmeTarihi: firebase.firestore.FieldValue.serverTimestamp(),
+    guncelleyenKullanici: currentUser.uid,
+  };
+  try {
+    await db.collection('aylikVeriler').doc(id).update(data);
+    toast('Veri güncellendi.','success');
+    closeModal('veriDuzenleModal');
+    loadVeriler();
+  } catch(e) { toast('Hata: '+e.message,'error'); }
+}
+async function deleteVeri() {
+  const id = document.getElementById('duzenleVeriId').value;
+  if (!confirm('Bu veriyi silmek istediğinizden emin misiniz?')) return;
+  try {
+    await db.collection('aylikVeriler').doc(id).delete();
+    toast('Veri silindi.');
+    closeModal('veriDuzenleModal');
+    loadVeriler();
+  } catch(e) { toast('Hata: '+e.message,'error'); }
+}
+
+// ─── Ana Sayfa ────────────────────────────────────────────────
+async function loadAnasayfa() {
+  const now = new Date();
+  const donem = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  const aktifSayisi = santralCache.filter(s => s.aktif !== false).length;
+  document.getElementById('statSantralSayisi').textContent = aktifSayisi;
+
+  const snap = await db.collection('aylikVeriler').where('donem','==',donem).get();
+  let totU=0, totT=0, totF=0, totUcret=0;
+  snap.docs.forEach(d => {
+    const v = d.data();
+    totU     += v.uretim||0;
+    totT     += v.toplamTuketim||0;
+    totF     += v.ihtiyacFazlasiUretim||0;
+    totUcret += v.alinacakUcret||0;
+  });
+  document.getElementById('statUretim').textContent  = fmt(totU);
+  document.getElementById('statTuketim').textContent = fmt(totT);
+  document.getElementById('statFazla').textContent   = fmt(totF);
+  document.getElementById('statUcret').textContent   = fmtPara(totUcret);
+
+  // Son 10 veri
+  const son = await db.collection('aylikVeriler').orderBy('girisTarihi','desc').limit(10).get();
+  const santralMap = Object.fromEntries(santralCache.map(s => [s.id, s.ad]));
+  const tbody = document.getElementById('sonVerilerTbody');
+  if (son.empty) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><i class="fa fa-database"></i><p>Henüz veri girilmemiş.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = son.docs.map(d => {
+    const r = { id: d.id, ...d.data() };
+    return `<tr>
+      <td>${esc(santralMap[r.santralId]||r.santralId)}</td>
+      <td>${donemLabel(r.donem)}</td>
+      <td class="text-right">${fmt(r.uretim)}</td>
+      <td class="text-right">${fmt(r.toplamTuketim)}</td>
+      <td class="text-right">${fmt(r.ihtiyacFazlasiUretim)}</td>
+      <td class="text-right"><strong>₺${fmtPara(r.alinacakUcret)}</strong></td>
+      <td class="text-center"><button class="btn btn-outline btn-sm" onclick='openVeriDuzenle(${JSON.stringify({id:r.id,...r,santralAd:santralMap[r.santralId]||r.santralId})})'>
+        <i class="fa fa-edit"></i></button></td></tr>`;
+  }).join('');
+}
+
+// ─── Kullanıcılar ─────────────────────────────────────────────
+async function loadKullanicilar() {
+  const snap = await db.collection('users').get();
+  const santralMap = Object.fromEntries(santralCache.map(s => [s.id, s.ad]));
+  const tbody = document.getElementById('kullaniciTbody');
+  if (snap.empty) {
+    tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fa fa-users"></i><p>Kullanıcı bulunamadı.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = snap.docs.map(d => {
+    const u = d.data();
+    const rolBadge = {muhendis:'badge-muhendis',muhasebeci:'badge-muhasebeci',mudur:'badge-mudur'}[u.rol]||'';
+    const rolText  = {muhendis:'Mühendis',muhasebeci:'Muhasebeci',mudur:'Müdür'}[u.rol]||u.rol||'—';
+    return `<tr>
+      <td><strong>${esc(u.ad||'—')}</strong></td>
+      <td>${esc(u.email||'—')}</td>
+      <td><span class="badge-role ${rolBadge}">${rolText}</span></td>
+      <td>${u.santralId ? esc(santralMap[u.santralId]||u.santralId) : '<small style="color:#94a3b8">Tüm Santraller</small>'}</td>
+      <td class="text-center">
+        <button class="btn btn-outline btn-sm" onclick='editKullanici("${d.id}", ${JSON.stringify(u)})'><i class="fa fa-edit"></i></button>
+        <button class="btn btn-danger btn-sm" onclick="deleteKullanici('${d.id}')"><i class="fa fa-trash"></i></button>
+      </td></tr>`;
+  }).join('');
+}
+
+function openKullaniciModal() {
+  document.getElementById('kullaniciId').value      = '';
+  document.getElementById('kullaniciUID').value     = '';
+  document.getElementById('kullaniciAd').value      = '';
+  document.getElementById('kullaniciEmail').value   = '';
+  document.getElementById('kullaniciRol').value     = '';
+  document.getElementById('kullaniciSantral').value = '';
+  document.getElementById('kullaniciUID').disabled  = false;
+  document.getElementById('kullaniciModalTitle').textContent = 'Yeni Kullanıcı';
+  toggleSantralSelect();
+  openModal('kullaniciModal');
+}
+function editKullanici(uid, u) {
+  document.getElementById('kullaniciId').value      = uid;
+  document.getElementById('kullaniciUID').value     = uid;
+  document.getElementById('kullaniciUID').disabled  = true;
+  document.getElementById('kullaniciAd').value      = u.ad||'';
+  document.getElementById('kullaniciEmail').value   = u.email||'';
+  document.getElementById('kullaniciRol').value     = u.rol||'';
+  document.getElementById('kullaniciSantral').value = u.santralId||'';
+  document.getElementById('kullaniciModalTitle').textContent = 'Kullanıcı Düzenle';
+  toggleSantralSelect();
+  openModal('kullaniciModal');
+}
+function toggleSantralSelect() {
+  const rol = document.getElementById('kullaniciRol').value;
+  document.getElementById('santralSelectGroup').style.display = rol==='muhasebeci' ? 'block' : 'none';
+}
+async function saveKullanici() {
+  const uid     = document.getElementById('kullaniciUID').value.trim();
+  const ad      = document.getElementById('kullaniciAd').value.trim();
+  const email   = document.getElementById('kullaniciEmail').value.trim();
+  const rol     = document.getElementById('kullaniciRol').value;
+  const santralId = document.getElementById('kullaniciSantral').value;
+  if (!uid||!ad||!email||!rol) { toast('Lütfen tüm zorunlu alanları doldurun.','error'); return; }
+  const data = { ad, email, rol, santralId: rol==='muhasebeci' ? santralId : '' };
+  try {
+    await db.collection('users').doc(uid).set(data, { merge: true });
+    toast('Kullanıcı kaydedildi.','success');
+    closeModal('kullaniciModal');
+    loadKullanicilar();
+  } catch(e) { toast('Hata: '+e.message,'error'); }
+}
+async function deleteKullanici(uid) {
+  if (!confirm('Bu kullanıcı profilini silmek istediğinizden emin misiniz? Firebase Authentication hesabı silinmez.')) return;
+  try { await db.collection('users').doc(uid).delete(); toast('Kullanıcı profili silindi.'); loadKullanicilar(); }
+  catch(e) { toast('Hata: '+e.message,'error'); }
+}
+
+// ─── Modal helpers ───────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ─── Toast ───────────────────────────────────────────────────
+function toast(msg, type='') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type; t.textContent = msg; c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ─── Yardımcılar ─────────────────────────────────────────────
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmt(n)      { return (n||0).toLocaleString('tr-TR', {maximumFractionDigits:2}); }
+function fmtPara(n)  { return (n||0).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function donemLabel(d) {
+  if (!d) return '—';
+  const [y,m] = d.split('-'); return (AYLAR[parseInt(m)]||m) + ' ' + y;
+}
+
+// Dışarı tıklayınca modal kapat
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if(e.target===o) o.classList.remove('open'); }));
+</script>
+</body>
+</html>

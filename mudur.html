@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#f59e0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GES Takip">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>GES Fatura Takip – Müdür Paneli</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .trend-up   { color: #059669; font-weight:700; }
+    .trend-down { color: #ef4444; font-weight:700; }
+    .chart-bar-wrap { display:flex; align-items:center; gap:.6rem; }
+    .chart-bar-bg { flex:1; background:#f1f5f9; border-radius:4px; height:8px; overflow:hidden; }
+    .chart-bar { height:8px; border-radius:4px; background: linear-gradient(90deg, #f59e0b, #10b981); transition:width .4s; }
+    .tab-bar { display:flex; gap:.25rem; background:#f1f5f9; padding:4px; border-radius:10px; margin-bottom:1.25rem; }
+    .tab-btn {
+      flex:1; padding:.5rem; border:none; background:transparent; border-radius:8px;
+      cursor:pointer; font-size:.83rem; font-weight:600; color:#64748b; transition:all .15s;
+    }
+    .tab-btn.active { background:#fff; color:#1e293b; box-shadow:0 1px 4px rgba(0,0,0,.1); }
+    .summary-total-row { background:#fef3c7 !important; font-weight:700; }
+    @media print {
+      .sidebar, .topbar .btn, .tab-bar { display:none !important; }
+      .main-content { margin-left:0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">☀️</div>
+    <div class="brand-text">GES Fatura Takip<br><small>Müdür Paneli</small></div>
+  </div>
+  <div class="sidebar-user">
+    <div class="user-avatar" id="userAvatar">M</div>
+    <div class="user-info">
+      <div class="user-name" id="userName">Yükleniyor...</div>
+      <div class="user-role"><i class="fa fa-user-tie fa-xs"></i> Müdür</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-title">GÖRÜNÜM</div>
+    <a class="nav-link-item active" onclick="showPage('ozet')"><span class="nav-icon"><i class="fa fa-chart-bar"></i></span>Özet & Tablo</a>
+    <a class="nav-link-item" onclick="showPage('karsilastirma')"><span class="nav-icon"><i class="fa fa-chart-line"></i></span>Dönem Karşılaştırma</a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="btn-logout" onclick="logout()"><i class="fa fa-sign-out-alt"></i> Çıkış Yap</button>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main-content">
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ── ÖZET & TABLO ── -->
+  <div id="page-ozet">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Santral Özet Tablosu</div>
+        <div class="topbar-subtitle">Tüm santrallerin aylık performansı</div>
+      </div>
+      <div style="display:flex;gap:.5rem">
+        <button class="btn btn-outline btn-sm" onclick="window.print()"><i class="fa fa-print"></i> Yazdır</button>
+      </div>
+    </div>
+
+    <!-- Dönem seçici -->
+    <div class="panel" style="margin-bottom:1rem">
+      <div class="panel-body" style="padding:.85rem 1.25rem">
+        <div style="display:flex;gap:.75rem;align-items:flex-end;flex-wrap:wrap">
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="font-size:.75rem">Yıl</label>
+            <select class="form-control form-control-sm" id="ozetYil" onchange="loadOzet()" style="min-width:100px"></select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="font-size:.75rem">Ay</label>
+            <select class="form-control form-control-sm" id="ozetAy" onchange="loadOzet()" style="min-width:130px">
+              <option value="01">Ocak</option><option value="02">Şubat</option><option value="03">Mart</option>
+              <option value="04">Nisan</option><option value="05">Mayıs</option><option value="06">Haziran</option>
+              <option value="07">Temmuz</option><option value="08">Ağustos</option><option value="09">Eylül</option>
+              <option value="10">Ekim</option><option value="11">Kasım</option><option value="12">Aralık</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stat-cards" id="ozetStatCards" style="margin-bottom:1.5rem">
+      <div class="stat-card"><div class="stat-icon amber"><i class="fa fa-solar-panel"></i></div><div><div class="stat-value" id="ozetTotUretim">—</div><div class="stat-label">Toplam Üretim (kWh)</div></div></div>
+      <div class="stat-card"><div class="stat-icon blue"><i class="fa fa-plug"></i></div><div><div class="stat-value" id="ozetTotTuketim">—</div><div class="stat-label">Toplam Tüketim (kWh)</div></div></div>
+      <div class="stat-card"><div class="stat-icon green"><i class="fa fa-arrow-up"></i></div><div><div class="stat-value" id="ozetTotFazla">—</div><div class="stat-label">Toplam Fazla Üretim (kWh)</div></div></div>
+      <div class="stat-card"><div class="stat-icon purple"><i class="fa fa-lira-sign"></i></div><div><div class="stat-value" id="ozetTotUcret">—</div><div class="stat-label">Toplam Ücret (₺)</div></div></div>
+    </div>
+
+    <!-- Ana tablo -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="ozetTableTitle"><i class="fa fa-table"></i> Santral Dökümü</span>
+        <span style="font-size:.78rem;color:#94a3b8" id="ozetDataLabel">—</span>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table" id="ozetTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Santral</th>
+                <th class="text-right">Üretim (kWh)</th>
+                <th class="text-right">Toplam Tüketim (kWh)</th>
+                <th class="text-right">Mahsup Edilen (kWh)</th>
+                <th class="text-right">İhtiyaç Fazlası (kWh)</th>
+                <th class="text-right">Alınacak Ücret (₺)</th>
+                <th>Notlar</th>
+              </tr>
+            </thead>
+            <tbody id="ozetTbody">
+              <tr><td colspan="8"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DÖNEM KARŞILAŞTIRMA ── -->
+  <div id="page-karsilastirma" style="display:none">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Dönem Karşılaştırma</div>
+        <div class="topbar-subtitle">Santrallerin yıllık ve aylık karşılaştırması</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:1rem">
+      <div class="panel-body" style="padding:.85rem 1.25rem">
+        <div style="display:flex;gap:.75rem;align-items:flex-end;flex-wrap:wrap">
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="font-size:.75rem">Santral</label>
+            <select class="form-control form-control-sm" id="karsSantral" onchange="loadKarsilastirma()" style="min-width:180px">
+              <option value="">Tüm Santraller</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="font-size:.75rem">Yıl</label>
+            <select class="form-control form-control-sm" id="karsYil" onchange="loadKarsilastirma()" style="min-width:100px"></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tabUretim" onclick="setKarsTab('uretim')">Üretim (kWh)</button>
+      <button class="tab-btn" id="tabTuketim" onclick="setKarsTab('tuketim')">Tüketim (kWh)</button>
+      <button class="tab-btn" id="tabFazla"   onclick="setKarsTab('fazla')">İhtiyaç Fazlası (kWh)</button>
+      <button class="tab-btn" id="tabUcret"   onclick="setKarsTab('ucret')">Ücret (₺)</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table">
+            <thead>
+              <tr>
+                <th>Dönem</th>
+                <th id="karsTabHeader" class="text-right">Değer</th>
+              </tr>
+            </thead>
+            <tbody id="karsTbody">
+              <tr><td colspan="2"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const AYLAR = ['','Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+let currentUser = null;
+let santralCache = [];
+let karsTab = 'uretim';
+
+// ─── Auth guard ──────────────────────────────────────────────
+auth.onAuthStateChanged(async user => {
+  if (!user) { window.location.href = 'index.html'; return; }
+  const doc = await db.collection('users').doc(user.uid).get();
+  if (!doc.exists || doc.data().rol !== 'mudur') { window.location.href = 'index.html'; return; }
+  currentUser = { uid: user.uid, ...doc.data() };
+  document.getElementById('userName').textContent   = currentUser.ad || user.email;
+  document.getElementById('userAvatar').textContent = (currentUser.ad || user.email)[0].toUpperCase();
+  await initApp();
+});
+
+function logout() { auth.signOut().then(() => window.location.href = 'index.html'); }
+
+async function initApp() {
+  const now = new Date();
+  // Yıl selectlerini doldur
+  ['ozetYil','karsYil'].forEach(id => {
+    const sel = document.getElementById(id);
+    for (let y = now.getFullYear(); y >= 2020; y--) {
+      const o = document.createElement('option'); o.value = y; o.textContent = y;
+      sel.appendChild(o);
+    }
+  });
+  // Varsayılan ay
+  document.getElementById('ozetAy').value = String(now.getMonth()+1).padStart(2,'0');
+
+  // Santralleri yükle
+  const snap = await db.collection('santraller').orderBy('olusturmaTarihi').get();
+  santralCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const sel = document.getElementById('karsSantral');
+  santralCache.forEach(s => {
+    const o = document.createElement('option'); o.value = s.id; o.textContent = s.ad;
+    sel.appendChild(o);
+  });
+  loadOzet();
+}
+
+// ─── Özet & Tablo ────────────────────────────────────────────
+async function loadOzet() {
+  const yil   = document.getElementById('ozetYil').value;
+  const ay    = document.getElementById('ozetAy').value;
+  const donem = yil + '-' + ay;
+  const donemTxt = donemLabel(donem);
+
+  document.getElementById('ozetTableTitle').innerHTML = `<i class="fa fa-table"></i> ${donemTxt} Dönemi – Santral Dökümü`;
+  document.getElementById('ozetDataLabel').textContent = 'Dönem: ' + donemTxt;
+
+  const tbody = document.getElementById('ozetTbody');
+  tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr>';
+
+  // Tüm veriler için query
+  const snap = await db.collection('aylikVeriler').where('donem','==',donem).get();
+  const veriMap = {};
+  snap.docs.forEach(d => { veriMap[d.data().santralId] = { id: d.id, ...d.data() }; });
+
+  let totU=0, totT=0, totM=0, totF=0, totUcret=0;
+  const rows = santralCache.map((s,i) => {
+    const v = veriMap[s.id];
+    if (v) { totU+=v.uretim||0; totT+=v.toplamTuketim||0; totM+=v.mahsupEdilenTuketim||0; totF+=v.ihtiyacFazlasiUretim||0; totUcret+=v.alinacakUcret||0; }
+    return { idx: i+1, santral: s, v };
+  });
+
+  // Stat cards
+  document.getElementById('ozetTotUretim').textContent  = fmt(totU);
+  document.getElementById('ozetTotTuketim').textContent = fmt(totT);
+  document.getElementById('ozetTotFazla').textContent   = fmt(totF);
+  document.getElementById('ozetTotUcret').textContent   = fmtPara(totUcret);
+
+  const maxUcret = Math.max(...rows.map(r => r.v ? r.v.alinacakUcret||0 : 0), 1);
+
+  tbody.innerHTML = rows.map(r => {
+    const v = r.v;
+    if (!v) return `
+      <tr>
+        <td>${r.idx}</td>
+        <td><strong>${esc(r.santral.ad)}</strong></td>
+        <td colspan="5" class="text-center" style="color:#94a3b8;font-size:.8rem">Bu dönem için veri girilmemiş</td>
+        <td>—</td>
+      </tr>`;
+    const pct = totUcret > 0 ? ((v.alinacakUcret||0)/totUcret*100).toFixed(1) : 0;
+    return `<tr>
+      <td>${r.idx}</td>
+      <td>
+        <strong>${esc(r.santral.ad)}</strong>
+        <div class="chart-bar-wrap" style="margin-top:4px">
+          <div class="chart-bar-bg"><div class="chart-bar" style="width:${(v.alinacakUcret||0)/maxUcret*100}%"></div></div>
+          <small style="color:#94a3b8;font-size:.7rem">${pct}%</small>
+        </div>
+      </td>
+      <td class="text-right">${fmt(v.uretim)}</td>
+      <td class="text-right">${fmt(v.toplamTuketim)}</td>
+      <td class="text-right">${fmt(v.mahsupEdilenTuketim)}</td>
+      <td class="text-right"><strong>${fmt(v.ihtiyacFazlasiUretim)}</strong></td>
+      <td class="text-right"><strong style="color:#059669">₺${fmtPara(v.alinacakUcret)}</strong></td>
+      <td style="max-width:150px;font-size:.78rem;color:#64748b">${esc(v.notlar||'—')}</td>
+    </tr>`;
+  }).join('');
+
+  // Toplam satırı
+  tbody.innerHTML += `
+    <tr class="summary-total-row">
+      <td colspan="2" style="text-align:right;padding-right:1rem">TOPLAM</td>
+      <td class="text-right">${fmt(totU)}</td>
+      <td class="text-right">${fmt(totT)}</td>
+      <td class="text-right">${fmt(totM)}</td>
+      <td class="text-right">${fmt(totF)}</td>
+      <td class="text-right">₺${fmtPara(totUcret)}</td>
+      <td>—</td>
+    </tr>`;
+}
+
+// ─── Dönem Karşılaştırma ──────────────────────────────────────
+async function loadKarsilastirma() {
+  const santralId = document.getElementById('karsSantral').value;
+  const yil       = document.getElementById('karsYil').value;
+  const tbody     = document.getElementById('karsTbody');
+  tbody.innerHTML = '<tr><td colspan="2"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr>';
+
+  let query = db.collection('aylikVeriler').orderBy('donem','desc');
+  if (santralId) query = query.where('santralId','==',santralId);
+  const snap = await query.get();
+  let rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  if (yil) rows = rows.filter(r => r.donem && r.donem.startsWith(yil));
+
+  const fieldMap = {
+    uretim:  { key:'uretim',                 label:'Üretim (kWh)',               suffix:'kWh' },
+    tuketim: { key:'toplamTuketim',          label:'Toplam Tüketim (kWh)',        suffix:'kWh' },
+    fazla:   { key:'ihtiyacFazlasiUretim',   label:'İhtiyaç Fazlası Üretim (kWh)',suffix:'kWh' },
+    ucret:   { key:'alinacakUcret',          label:'Alınacak Ücret (₺)',          suffix:'₺'   },
+  };
+  const f = fieldMap[karsTab];
+  document.getElementById('karsTabHeader').textContent = f.label;
+
+  // Santral birden fazlaysa, döneme göre topla
+  const donemMap = {};
+  const santralMap = Object.fromEntries(santralCache.map(s=>[s.id,s.ad]));
+  rows.forEach(r => {
+    if (!donemMap[r.donem]) donemMap[r.donem] = { total:0, details:[] };
+    donemMap[r.donem].total += r[f.key]||0;
+    donemMap[r.donem].details.push({ santral: santralMap[r.santralId]||r.santralId, val: r[f.key]||0 });
+  });
+
+  const donems = Object.keys(donemMap).sort().reverse();
+  if (!donems.length) {
+    tbody.innerHTML = '<tr><td colspan="2"><div class="empty-state"><i class="fa fa-calendar-times"></i><p>Veri bulunamadı.</p></div></td></tr>';
+    return;
+  }
+  const maxVal = Math.max(...donems.map(d => donemMap[d].total), 1);
+  tbody.innerHTML = donems.map(donem => {
+    const d   = donemMap[donem];
+    const pct = (d.total/maxVal*100).toFixed(0);
+    const detail = !santralId && d.details.length > 1
+      ? `<br><small style="color:#94a3b8;font-size:.72rem">${d.details.map(x=>esc(x.santral)+': '+(f.suffix==='₺'?'₺'+fmtPara(x.val):fmt(x.val))).join(' | ')}</small>`
+      : '';
+    return `<tr>
+      <td><strong>${donemLabel(donem)}</strong>${detail}</td>
+      <td class="text-right">
+        <div class="chart-bar-wrap" style="justify-content:flex-end">
+          <span style="font-weight:700;min-width:80px;text-align:right">${f.suffix==='₺'?'₺'+fmtPara(d.total):fmt(d.total)} ${f.suffix!=='₺'?f.suffix:''}</span>
+          <div class="chart-bar-bg" style="min-width:120px"><div class="chart-bar" style="width:${pct}%"></div></div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function setKarsTab(tab) {
+  karsTab = tab;
+  ['uretim','tuketim','fazla','ucret'].forEach(t => {
+    document.getElementById('tab'+t.charAt(0).toUpperCase()+t.slice(1)).classList.toggle('active', t===tab);
+  });
+  loadKarsilastirma();
+}
+
+// ─── Sayfa navigasyon ─────────────────────────────────────────
+function showPage(p) {
+  document.querySelectorAll('[id^="page-"]').forEach(el => el.style.display = 'none');
+  document.getElementById('page-'+p).style.display = 'block';
+  document.querySelectorAll('.nav-link-item').forEach(el => el.classList.remove('active'));
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  if (p === 'karsilastirma') loadKarsilastirma();
+}
+
+// ─── Yardımcılar ─────────────────────────────────────────────
+function esc(s)    { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmt(n)    { return (n||0).toLocaleString('tr-TR',{maximumFractionDigits:2}); }
+function fmtPara(n){ return (n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function donemLabel(d) {
+  if (!d) return '—';
+  const [y,m] = d.split('-'); return (AYLAR[parseInt(m)]||m) + ' ' + y;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#f59e0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GES Takip">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>GES Fatura Takip – Muhasebeci Paneli</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    /* Muhasebeci paneline özel: sadece yetkili alanlar gösterilir */
+    .ucret-big { font-size: 2rem; font-weight: 800; color: #059669; }
+    .donem-chip {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: .35rem .75rem; font-size: .82rem; font-weight: 600; color: #1e293b;
+      cursor: pointer; transition: all .15s;
+    }
+    .donem-chip:hover, .donem-chip.selected { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+    .donem-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .info-row { display: flex; align-items: flex-start; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid #f1f5f9; }
+    .info-row:last-child { border-bottom: none; }
+    .info-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: .95rem; }
+    .info-label { font-size: .75rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .info-value { font-size: 1.15rem; font-weight: 700; color: #1e293b; margin-top: 1px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">☀️</div>
+    <div class="brand-text">GES Fatura Takip<br><small>Muhasebeci Paneli</small></div>
+  </div>
+  <div class="sidebar-user">
+    <div class="user-avatar" id="userAvatar">M</div>
+    <div class="user-info">
+      <div class="user-name" id="userName">Yükleniyor...</div>
+      <div class="user-role"><i class="fa fa-calculator fa-xs"></i> Muhasebeci</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-title">GÖRÜNÜM</div>
+    <a class="nav-link-item active" onclick="showPage('anasayfa')"><span class="nav-icon"><i class="fa fa-home"></i></span>Ana Sayfa</a>
+    <a class="nav-link-item" onclick="showPage('gecmis')"><span class="nav-icon"><i class="fa fa-history"></i></span>Geçmiş Dönemler</a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="btn-logout" onclick="logout()"><i class="fa fa-sign-out-alt"></i> Çıkış Yap</button>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main-content">
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ── ANA SAYFA ── -->
+  <div id="page-anasayfa">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="santralBaslik">Santral Yükleniyor...</div>
+        <div class="topbar-subtitle" id="donemBaslik">—</div>
+      </div>
+    </div>
+
+    <!-- Santral bilgi kartı -->
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom:1.5rem;" id="topCards">
+      <!-- Fazla Üretim -->
+      <div class="panel" style="margin:0">
+        <div class="panel-header"><span class="panel-title"><i class="fa fa-arrow-up" style="color:#059669"></i> İhtiyaç Fazlası Üretim</span></div>
+        <div class="panel-body" style="text-align:center; padding:2rem 1.5rem">
+          <div style="font-size: 2.5rem; font-weight:800; color:#059669; line-height:1" id="fazlaUretimBig">—</div>
+          <div style="color:#64748b; font-size:.85rem; margin-top:.5rem">kWh</div>
+        </div>
+      </div>
+      <!-- Alınacak Ücret -->
+      <div class="panel" style="margin:0">
+        <div class="panel-header"><span class="panel-title"><i class="fa fa-lira-sign" style="color:#f59e0b"></i> Alınacak Ücret</span></div>
+        <div class="panel-body" style="text-align:center; padding:2rem 1.5rem">
+          <div class="ucret-big" id="ucretBig">—</div>
+          <div style="color:#64748b; font-size:.85rem; margin-top:.5rem">Türk Lirası (₺)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dönem detayı -->
+    <div class="panel" id="detayPanel">
+      <div class="panel-header"><span class="panel-title"><i class="fa fa-info-circle"></i> Dönem Detayı</span></div>
+      <div class="panel-body" id="detayPanelBody">
+        <div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GEÇMİŞ DÖNEMLER ── -->
+  <div id="page-gecmis" style="display:none">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Geçmiş Dönemler</div>
+        <div class="topbar-subtitle" id="santralAdiGecmis">—</div>
+      </div>
+    </div>
+
+    <!-- Yıl seçici -->
+    <div class="panel" style="margin-bottom:1rem">
+      <div class="panel-body" style="padding:.85rem 1.25rem">
+        <div style="display:flex;align-items:center;gap:.75rem">
+          <label class="form-label" style="margin:0;white-space:nowrap">Yıl:</label>
+          <select class="form-control form-control-sm" id="gecmisYilSelect" onchange="loadGecmis()" style="max-width:120px">
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-body">
+        <div class="table-wrapper">
+          <table class="ges-table">
+            <thead><tr>
+              <th>Dönem</th>
+              <th class="text-right">İhtiyaç Fazlası Üretim (kWh)</th>
+              <th class="text-right">Alınacak Ücret (₺)</th>
+            </tr></thead>
+            <tbody id="gecmisTbody">
+              <tr><td colspan="3"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- Toplam satır -->
+        <div id="gecmisToplam" style="border-top:2px solid #e2e8f0; padding:.75rem 1rem; display:none">
+          <div style="display:flex;justify-content:flex-end;gap:3rem;font-size:.9rem;font-weight:700;color:#1e293b">
+            <span>Toplam Fazla Üretim: <span id="toplamFazla" style="color:#059669">—</span> kWh</span>
+            <span>Toplam Ücret: <span id="toplamUcret" style="color:#f59e0b">—</span> ₺</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const AYLAR = ['','Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+let currentUser = null;
+let mySantral   = null;
+
+// ─── Auth guard ──────────────────────────────────────────────
+auth.onAuthStateChanged(async user => {
+  if (!user) { window.location.href = 'index.html'; return; }
+  const doc = await db.collection('users').doc(user.uid).get();
+  if (!doc.exists || doc.data().rol !== 'muhasebeci') { window.location.href = 'index.html'; return; }
+  currentUser = { uid: user.uid, ...doc.data() };
+  document.getElementById('userName').textContent   = currentUser.ad || user.email;
+  document.getElementById('userAvatar').textContent = (currentUser.ad || user.email)[0].toUpperCase();
+  await loadSantral();
+  initApp();
+});
+
+function logout() { auth.signOut().then(() => window.location.href = 'index.html'); }
+
+async function loadSantral() {
+  if (!currentUser.santralId) {
+    document.getElementById('santralBaslik').textContent = 'Santral Atanmamış';
+    document.getElementById('detayPanelBody').innerHTML = '<div class="empty-state"><i class="fa fa-exclamation-triangle" style="color:#f59e0b"></i><p>Hesabınıza santral atanmamış. Lütfen yöneticinizle iletişime geçin.</p></div>';
+    return;
+  }
+  const sdoc = await db.collection('santraller').doc(currentUser.santralId).get();
+  if (sdoc.exists) mySantral = { id: sdoc.id, ...sdoc.data() };
+  document.getElementById('santralBaslik').textContent = mySantral ? mySantral.ad : 'Santral';
+  document.getElementById('santralAdiGecmis').textContent = mySantral ? mySantral.ad : '—';
+}
+
+function initApp() {
+  const now = new Date();
+  // Yıl selectini doldur
+  const yilSel = document.getElementById('gecmisYilSelect');
+  for (let y = now.getFullYear(); y >= 2020; y--) {
+    const o = document.createElement('option'); o.value = y; o.textContent = y;
+    yilSel.appendChild(o);
+  }
+  loadAnasayfa();
+}
+
+// ─── Ana Sayfa: bu ay ─────────────────────────────────────────
+async function loadAnasayfa() {
+  if (!currentUser.santralId) return;
+  const now   = new Date();
+  const donem = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  document.getElementById('donemBaslik').textContent = donemLabel(donem) + ' dönemi';
+
+  const snap = await db.collection('aylikVeriler')
+    .where('santralId','==',currentUser.santralId).where('donem','==',donem).limit(1).get();
+
+  if (snap.empty) {
+    document.getElementById('fazlaUretimBig').textContent = '—';
+    document.getElementById('ucretBig').textContent       = '—';
+    document.getElementById('detayPanelBody').innerHTML   = '<div class="empty-state"><i class="fa fa-calendar-times"></i><p>Bu ay için henüz veri girilmemiş.</p></div>';
+    return;
+  }
+  const v = snap.docs[0].data();
+  document.getElementById('fazlaUretimBig').textContent = fmt(v.ihtiyacFazlasiUretim);
+  document.getElementById('ucretBig').textContent       = '₺' + fmtPara(v.alinacakUcret);
+  renderDetay(v, donem);
+}
+
+function renderDetay(v, donem) {
+  document.getElementById('detayPanelBody').innerHTML = `
+    <div class="info-row">
+      <div class="info-icon" style="background:#fef3c7;color:#d97706"><i class="fa fa-calendar"></i></div>
+      <div><div class="info-label">Üretim Dönemi</div><div class="info-value">${donemLabel(donem)}</div></div>
+    </div>
+    <div class="info-row">
+      <div class="info-icon" style="background:#d1fae5;color:#059669"><i class="fa fa-arrow-up"></i></div>
+      <div><div class="info-label">İhtiyaç Fazlası Üretim</div><div class="info-value">${fmt(v.ihtiyacFazlasiUretim)} kWh</div></div>
+    </div>
+    <div class="info-row">
+      <div class="info-icon" style="background:#fef3c7;color:#d97706"><i class="fa fa-lira-sign"></i></div>
+      <div><div class="info-label">Alınacak Ücret</div><div class="info-value" style="color:#059669">₺${fmtPara(v.alinacakUcret)}</div></div>
+    </div>
+    ${v.notlar ? `<div class="info-row"><div class="info-icon" style="background:#f1f5f9;color:#64748b"><i class="fa fa-sticky-note"></i></div><div><div class="info-label">Notlar</div><div class="info-value" style="font-size:.9rem;font-weight:400">${esc(v.notlar)}</div></div></div>` : ''}
+  `;
+}
+
+// ─── Geçmiş dönemler ─────────────────────────────────────────
+async function loadGecmis() {
+  if (!currentUser.santralId) return;
+  const yil   = document.getElementById('gecmisYilSelect').value;
+  const tbody = document.getElementById('gecmisTbody');
+  tbody.innerHTML = '<tr><td colspan="3"><div class="empty-state"><i class="fa fa-spinner fa-spin"></i><p>Yükleniyor...</p></div></td></tr>';
+  const snap = await db.collection('aylikVeriler').where('santralId','==',currentUser.santralId).orderBy('donem','desc').get();
+  let rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  if (yil) rows = rows.filter(r => r.donem && r.donem.startsWith(yil));
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="3"><div class="empty-state"><i class="fa fa-calendar-times"></i><p>Bu yıl için veri bulunamadı.</p></div></td></tr>';
+    document.getElementById('gecmisToplam').style.display = 'none';
+    return;
+  }
+  let totFazla=0, totUcret=0;
+  tbody.innerHTML = rows.map(r => {
+    totFazla += r.ihtiyacFazlasiUretim||0;
+    totUcret += r.alinacakUcret||0;
+    return `<tr>
+      <td><strong>${donemLabel(r.donem)}</strong></td>
+      <td class="text-right">${fmt(r.ihtiyacFazlasiUretim)}</td>
+      <td class="text-right"><strong>₺${fmtPara(r.alinacakUcret)}</strong></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('toplamFazla').textContent = fmt(totFazla);
+  document.getElementById('toplamUcret').textContent = fmtPara(totUcret);
+  document.getElementById('gecmisToplam').style.display = 'block';
+}
+
+// ─── Sayfa navigasyon ─────────────────────────────────────────
+function showPage(p) {
+  document.querySelectorAll('[id^="page-"]').forEach(el => el.style.display = 'none');
+  document.getElementById('page-'+p).style.display = 'block';
+  document.querySelectorAll('.nav-link-item').forEach(el => el.classList.remove('active'));
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  if (p === 'gecmis') loadGecmis();
+  if (p === 'anasayfa') loadAnasayfa();
+}
+
+// ─── Yardımcılar ─────────────────────────────────────────────
+function esc(s)    { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmt(n)    { return (n||0).toLocaleString('tr-TR',{maximumFractionDigits:2}); }
+function fmtPara(n){ return (n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function donemLabel(d) {
+  if (!d) return '—';
+  const [y,m] = d.split('-'); return (AYLAR[parseInt(m)]||m) + ' ' + y;
+}
+</script>
+</body>
+</html>
