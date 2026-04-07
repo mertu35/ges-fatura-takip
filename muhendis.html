@@ -284,10 +284,11 @@
 <div class="modal-overlay" id="kullaniciModal">
   <div class="modal-box">
     <div class="modal-header">
-      <h5 id="kullaniciModalTitle">Kullanıcı Profili</h5>
+      <h5 id="kullaniciModalTitle">Yeni Kullanıcı</h5>
       <button class="modal-close" onclick="closeModal('kullaniciModal')">✕</button>
     </div>
     <div class="modal-body">
+      <div class="alert alert-danger" id="kullaniciAlert"></div>
       <form id="kullaniciForm">
         <input type="hidden" id="kullaniciId">
         <div class="form-row">
@@ -298,6 +299,17 @@
           <div class="form-group">
             <label class="form-label">E-posta <span style="color:red">*</span></label>
             <input type="email" class="form-control" id="kullaniciEmail" placeholder="ornek@email.com" required>
+          </div>
+        </div>
+        <!-- Şifre sadece yeni kullanıcıda gösterilir -->
+        <div class="form-row" id="sifreGroup">
+          <div class="form-group">
+            <label class="form-label">Şifre <span style="color:red">*</span></label>
+            <input type="password" class="form-control" id="kullaniciSifre" placeholder="En az 6 karakter">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Şifre Tekrar <span style="color:red">*</span></label>
+            <input type="password" class="form-control" id="kullaniciSifreTekrar" placeholder="Şifreyi tekrar girin">
           </div>
         </div>
         <div class="form-row">
@@ -317,18 +329,11 @@
             </select>
           </div>
         </div>
-        <div class="alert alert-info show" style="font-size:.8rem">
-          <i class="fa fa-info-circle"></i> Kullanıcının Firebase Authentication'da mevcut olması gerekmektedir. UID alanına Firebase'den kopyalayın.
-        </div>
-        <div class="form-group">
-          <label class="form-label">Firebase UID <span style="color:red">*</span></label>
-          <input type="text" class="form-control" id="kullaniciUID" placeholder="Firebase Authentication'dan kopyalayın" required>
-        </div>
       </form>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('kullaniciModal')">İptal</button>
-      <button class="btn btn-primary" onclick="saveKullanici()"><i class="fa fa-save"></i> Kaydet</button>
+      <button class="btn btn-primary" id="kullaniciSaveBtn" onclick="saveKullanici()"><i class="fa fa-save"></i> Kaydet</button>
     </div>
   </div>
 </div>
@@ -764,25 +769,29 @@ async function loadKullanicilar() {
 }
 
 function openKullaniciModal() {
-  document.getElementById('kullaniciId').value      = '';
-  document.getElementById('kullaniciUID').value     = '';
-  document.getElementById('kullaniciAd').value      = '';
-  document.getElementById('kullaniciEmail').value   = '';
-  document.getElementById('kullaniciRol').value     = '';
-  document.getElementById('kullaniciSantral').value = '';
-  document.getElementById('kullaniciUID').disabled  = false;
+  document.getElementById('kullaniciId').value        = '';
+  document.getElementById('kullaniciAd').value        = '';
+  document.getElementById('kullaniciEmail').value     = '';
+  document.getElementById('kullaniciSifre').value     = '';
+  document.getElementById('kullaniciSifreTekrar').value = '';
+  document.getElementById('kullaniciRol').value       = '';
+  document.getElementById('kullaniciSantral').value   = '';
+  document.getElementById('kullaniciAlert').classList.remove('show');
+  document.getElementById('sifreGroup').style.display = 'grid';
+  document.getElementById('kullaniciEmail').disabled  = false;
   document.getElementById('kullaniciModalTitle').textContent = 'Yeni Kullanıcı';
   toggleSantralSelect();
   openModal('kullaniciModal');
 }
 function editKullanici(uid, u) {
-  document.getElementById('kullaniciId').value      = uid;
-  document.getElementById('kullaniciUID').value     = uid;
-  document.getElementById('kullaniciUID').disabled  = true;
-  document.getElementById('kullaniciAd').value      = u.ad||'';
-  document.getElementById('kullaniciEmail').value   = u.email||'';
-  document.getElementById('kullaniciRol').value     = u.rol||'';
-  document.getElementById('kullaniciSantral').value = u.santralId||'';
+  document.getElementById('kullaniciId').value        = uid;
+  document.getElementById('kullaniciAd').value        = u.ad||'';
+  document.getElementById('kullaniciEmail').value     = u.email||'';
+  document.getElementById('kullaniciEmail').disabled  = true;
+  document.getElementById('kullaniciRol').value       = u.rol||'';
+  document.getElementById('kullaniciSantral').value   = u.santralId||'';
+  document.getElementById('kullaniciAlert').classList.remove('show');
+  document.getElementById('sifreGroup').style.display = 'none'; // Düzenlemede şifre değiştirilmez
   document.getElementById('kullaniciModalTitle').textContent = 'Kullanıcı Düzenle';
   toggleSantralSelect();
   openModal('kullaniciModal');
@@ -792,19 +801,72 @@ function toggleSantralSelect() {
   document.getElementById('santralSelectGroup').style.display = rol==='muhasebeci' ? 'block' : 'none';
 }
 async function saveKullanici() {
-  const uid     = document.getElementById('kullaniciUID').value.trim();
-  const ad      = document.getElementById('kullaniciAd').value.trim();
-  const email   = document.getElementById('kullaniciEmail').value.trim();
-  const rol     = document.getElementById('kullaniciRol').value;
+  const uid       = document.getElementById('kullaniciId').value.trim();
+  const ad        = document.getElementById('kullaniciAd').value.trim();
+  const email     = document.getElementById('kullaniciEmail').value.trim();
+  const sifre     = document.getElementById('kullaniciSifre').value;
+  const sifreTekrar = document.getElementById('kullaniciSifreTekrar').value;
+  const rol       = document.getElementById('kullaniciRol').value;
   const santralId = document.getElementById('kullaniciSantral').value;
-  if (!uid||!ad||!email||!rol) { toast('Lütfen tüm zorunlu alanları doldurun.','error'); return; }
+  const alertEl   = document.getElementById('kullaniciAlert');
+  const btn       = document.getElementById('kullaniciSaveBtn');
+
+  function showKullaniciAlert(msg) {
+    alertEl.textContent = msg; alertEl.classList.add('show');
+  }
+
+  if (!ad || !email || !rol) { showKullaniciAlert('Lütfen tüm zorunlu alanları doldurun.'); return; }
+
   const data = { ad, email, rol, santralId: rol==='muhasebeci' ? santralId : '' };
+
+  // ── DÜZENLEME (şifresiz) ──
+  if (uid) {
+    try {
+      await db.collection('users').doc(uid).set(data, { merge: true });
+      toast('Kullanıcı güncellendi.','success');
+      closeModal('kullaniciModal');
+      loadKullanicilar();
+    } catch(e) { showKullaniciAlert('Hata: '+e.message); }
+    return;
+  }
+
+  // ── YENİ KULLANICI OLUŞTUR ──
+  if (!sifre) { showKullaniciAlert('Şifre boş olamaz.'); return; }
+  if (sifre.length < 6) { showKullaniciAlert('Şifre en az 6 karakter olmalı.'); return; }
+  if (sifre !== sifreTekrar) { showKullaniciAlert('Şifreler eşleşmiyor.'); return; }
+
+  btn.innerHTML = '<span class="spinner"></span> Oluşturuluyor...';
+  btn.disabled = true;
+
   try {
-    await db.collection('users').doc(uid).set(data, { merge: true });
-    toast('Kullanıcı kaydedildi.','success');
+    // İkinci Firebase app örneği — mevcut oturumu kapatmaz!
+    let secondaryApp;
+    try {
+      secondaryApp = firebase.app('secondary');
+    } catch(e) {
+      secondaryApp = firebase.initializeApp(firebase.app().options, 'secondary');
+    }
+    const secondaryAuth = firebase.auth(secondaryApp);
+    const cred = await secondaryAuth.createUserWithEmailAndPassword(email, sifre);
+    const newUid = cred.user.uid;
+    await secondaryAuth.signOut();
+
+    // Firestore profili kaydet
+    await db.collection('users').doc(newUid).set(data);
+    toast('Kullanıcı başarıyla oluşturuldu!','success');
     closeModal('kullaniciModal');
     loadKullanicilar();
-  } catch(e) { toast('Hata: '+e.message,'error'); }
+  } catch(e) {
+    const msgs = {
+      'auth/email-already-in-use': 'Bu e-posta zaten kullanımda.',
+      'auth/invalid-email':        'Geçersiz e-posta adresi.',
+      'auth/weak-password':        'Şifre çok zayıf.',
+    };
+    showKullaniciAlert(msgs[e.code] || 'Hata: ' + e.message);
+  } finally {
+    btn.innerHTML = '<i class="fa fa-save"></i> Kaydet';
+    btn.disabled = false;
+  }
 }
 async function deleteKullanici(uid) {
   if (!confirm('Bu kullanıcı profilini silmek istediğinizden emin misiniz? Firebase Authentication hesabı silinmez.')) return;
